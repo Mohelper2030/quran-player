@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>مصحفي — مشغل التلاوات</title>
+<meta name="description" content="مشغل تلاوات القرآن: تضيف تلاواتك بنفسك، ويحفظ لك اللي سمعته والمؤشر العام.">
+<meta name="theme-color" content="#0a0f1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0a0f1a; --bg2:#0e1524; --card:#141d2e; --card2:#1b2740; --line:#243149;
+  --text:#eef2f8; --muted:#8b98ad; --gold:#d9b26a; --gold2:#f0d49b; --teal:#2dd4bf;
+  --ok:#3ddc97; --danger:#ef5b6b; --r:18px;
+}
+html,body{margin:0;height:100%}
+body{
+  background:radial-gradient(1200px 600px at 50% -10%,#16233a 0%,var(--bg) 55%) no-repeat, var(--bg);
+  color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;
+  -webkit-font-smoothing:antialiased; overscroll-behavior-y:contain;
+}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:620px;margin:0 auto;position:relative}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 6px;padding-top:calc(14px + env(safe-area-inset-top))}
+.brand{font-size:20px;font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 0 14px var(--gold)}
+.brand small{font-weight:500;color:var(--muted);font-size:11px;display:block;margin-top:1px}
+main{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 14px 150px;-webkit-overflow-scrolling:touch}
+.tab{display:none;animation:fade .22s ease}
+.tab.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:12px}
+.between{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.tiny{font-size:11px}
+h2.sec{font-size:14px;color:var(--muted);font-weight:600;margin:18px 4px 10px;display:flex;justify-content:space-between;align-items:center}
+button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.btn{background:linear-gradient(180deg,#22304b,#1a2438);border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn:active{transform:scale(.97)}
+.btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#20180a;border-color:#e6c98c;font-weight:800}
+.btn.ghost{background:#151f31;color:var(--text)}
+.btn.block{width:100%}
+.btn.sm{padding:8px 12px;font-size:13px;border-radius:10px}
+/* home ring */
+.ringwrap{display:flex;align-items:center;gap:16px}
+.ring{position:relative;width:132px;height:132px;flex:0 0 auto}
+.ring svg{transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.ring .num b{font-size:28px;font-weight:800;line-height:1}
+.ring .num span{font-size:10px;color:var(--muted)}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1}
+.mini{background:#121a2a;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.mini b{display:block;font-size:17px;font-weight:800;margin-bottom:2px}
+.mini span{font-size:11px;color:var(--muted)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:62px;margin-top:6px}
+.bars .b{flex:1;height:100%;background:#141d2e;border:1px solid #1b2436;border-radius:6px;min-height:3px;position:relative;display:flex;align-items:flex-end;overflow:hidden}
+.bars .b i{display:block;width:100%;background:linear-gradient(180deg,var(--teal),#1a8f83);border-radius:6px;height:100%}
+.bars .b.today i{background:linear-gradient(180deg,var(--gold2),var(--gold))}
+.barslbl{display:flex;gap:6px;margin-top:4px}
+.barslbl span{flex:1;text-align:center;font-size:9px;color:#6b7789}
+/* track rows */
+.trk{display:flex;align-items:center;gap:12px;padding:11px 12px;background:#121a2a;border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
+.trk:active{background:#162034}
+.trk .ic{width:38px;height:38px;border-radius:11px;background:#1b2740;display:flex;align-items:center;justify-content:center;flex:0 0 auto;font-size:15px;color:var(--gold)}
+.trk .ic.done{background:rgba(61,220,151,.14);color:var(--ok)}
+.trk .info{flex:1;min-width:0}
+.trk .t1{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .t2{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.trk .pbar{height:3px;background:#243149;border-radius:3px;margin-top:6px;overflow:hidden}
+.trk .pbar i{display:block;height:100%;background:var(--teal)}
+.trk .dur{font-size:11px;color:var(--muted);flex:0 0 auto}
+.trk.playing{border-color:var(--gold);box-shadow:0 0 0 1px rgba(217,178,106,.25) inset}
+.empty{text-align:center;padding:34px 18px;color:var(--muted)}
+.empty .big{font-size:40px;margin-bottom:10px;opacity:.9}
+/* surah grid */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sur{background:#121a2a;border:1px solid var(--line);border-radius:12px;padding:9px 6px;text-align:center;position:relative;font-size:12.5px;font-weight:600;line-height:1.25}
+.sur small{display:block;font-size:9px;color:#66748a;font-weight:400;margin-top:3px}
+.sur.done{background:rgba(61,220,151,.1);border-color:rgba(61,220,151,.35)}
+.sur.done .chk{position:absolute;top:4px;left:5px;font-size:10px;color:var(--ok)}
+.sur.has{border-color:rgba(217,178,106,.4)}
+.sur.has .dotm{position:absolute;top:6px;right:6px;width:5px;height:5px;border-radius:50%;background:var(--gold)}
+/* bottom */
+#mini{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;padding:0 10px;z-index:20;transform:translateY(120%);transition:transform .25s ease}
+#mini.show{transform:none}
+.miniin{background:rgba(24,34,52,.96);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px;padding:9px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.miniin .info{flex:1;min-width:0}
+.miniin .t1{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.miniin .t2{font-size:10.5px;color:var(--muted);margin-top:1px}
+#minibar{position:absolute;left:12px;right:12px;bottom:0;height:2px;background:#2a3a55;border-radius:2px;overflow:hidden}
+#minibar i{display:block;height:100%;background:var(--gold);width:0}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;max-width:620px;margin:0 auto;display:flex;background:rgba(13,20,32,.97);backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:21}
+nav.tabs button{flex:1;padding:9px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:#7d8ba1;font-weight:600}
+nav.tabs button.on{color:var(--gold)}
+nav.tabs svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* player sheet */
+#sheet{position:fixed;inset:0;background:linear-gradient(180deg,#101827,#080d16);z-index:40;transform:translateY(100%);transition:transform .3s cubic-bezier(.22,1,.36,1);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto}
+#sheet.open{transform:none}
+.sh-head{display:flex;align-items:center;justify-content:space-between;padding:4px 0 10px}
+.sh-art{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:6px 0}
+.sh-art .cover{width:min(58vw,210px);aspect-ratio:1;border-radius:24px;background:radial-gradient(circle at 30% 20%,#243352,#131c2c 70%);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;box-shadow:0 18px 50px rgba(0,0,0,.5);position:relative;overflow:hidden}
+.sh-art .cover svg{width:44%;height:44%;stroke:var(--gold);fill:none;stroke-width:1.4;opacity:.85}
+.sh-art h3{margin:14px 0 2px;font-size:19px;font-weight:800}
+.sh-art p{margin:0;color:var(--muted);font-size:13px}
+.seek{display:flex;align-items:center;gap:10px;margin-top:12px}
+.seek input[type=range]{flex:1;-webkit-appearance:none;height:4px;border-radius:3px;background:#26334a;outline:none}
+.seek input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--gold);border:0}
+.seek .tm{font-size:11px;color:var(--muted);min-width:36px;text-align:center;font-variant-numeric:tabular-nums}
+.ctrls{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:14px}
+.ctrls button{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#16203400;color:var(--text)}
+.ctrls button.play{width:70px;height:70px;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#20180a;box-shadow:0 8px 24px rgba(217,178,106,.28)}
+.ctrls svg{width:26px;height:26px;fill:currentColor}
+.ctrls button.play svg{width:30px;height:30px}
+.smallrow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px}
+.pill{font-size:11.5px;padding:6px 12px;border-radius:20px;background:#162034;border:1px solid var(--line);color:var(--muted);font-weight:600}
+.pill.on{color:var(--gold);border-color:rgba(217,178,106,.5);background:rgba(217,178,106,.1)}
+.sheetlist{flex:1;overflow-y:auto;margin-top:8px}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(4,8,14,.72);z-index:60;display:none;align-items:flex-end;justify-content:center}
+#modal.open{display:flex}
+.sheetbox{background:var(--bg2);border:1px solid var(--line);border-radius:22px 22px 0 0;width:100%;max-width:620px;max-height:88vh;display:flex;flex-direction:column;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.sheetbox h3{margin:0 0 12px;font-size:16px}
+.sheetbox input[type=text],.sheetbox input[type=search]{width:100%;background:#111a29;border:1px solid var(--line);color:var(--text);padding:12px;border-radius:12px;font-size:14px;font-family:inherit;margin-bottom:10px}
+.surlist{overflow-y:auto;flex:1;min-height:120px}
+.surlist button{display:block;width:100%;text-align:right;padding:11px 12px;border-radius:10px;font-size:14px}
+.surlist button:hover,.surlist button:active{background:#1a2438}
+.surlist button.on{background:rgba(217,178,106,.15);color:var(--gold2);font-weight:700}
+#toast{position:fixed;bottom:calc(140px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,20px);background:#22304b;border:1px solid var(--line);color:var(--text);padding:10px 18px;border-radius:24px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:88vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.switch{width:44px;height:26px;border-radius:20px;background:#26334a;position:relative;flex:0 0 auto;transition:.2s}
+.switch.on{background:var(--teal)}
+.switch i{position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.switch.on i{right:21px}
+.setrow{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid #1b2436;font-size:13.5px}
+.setrow:last-child{border-bottom:0}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand"><span class="dot"></span><div>مصحفي<small>مشغل تلاواتك</small></div></div>
+    <button class="btn sm ghost" id="btnAdd">+ إضافة تلاوات</button>
+  </header>
+
+  <main>
+    <!-- HOME -->
+    <section class="tab active" id="tab-home">
+      <div class="card">
+        <div class="ringwrap">
+          <div class="ring">
+            <svg width="132" height="132" viewBox="0 0 132 132">
+              <circle cx="66" cy="66" r="58" stroke="#1d283d" stroke-width="10" fill="none"/>
+              <circle id="ringArc" cx="66" cy="66" r="58" stroke="url(#g1)" stroke-width="10" fill="none"
+                stroke-linecap="round" stroke-dasharray="364.4" stroke-dashoffset="364.4"/>
+              <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#f0d49b"/><stop offset="1" stop-color="#d9b26a"/>
+              </linearGradient></defs>
+            </svg>
+            <div class="num"><b id="ringPct">0%</b><span>من القرآن</span></div>
+          </div>
+          <div class="statgrid">
+            <div class="mini"><b id="hSurahs">0 / 114</b><span>سورة مكتملة</span></div>
+            <div class="mini"><b id="hToday">0 د</b><span>استماع النهاردة</span></div>
+            <div class="mini"><b id="hStreak">0</b><span>يوم متتابع</span></div>
+            <div class="mini"><b id="hHours">0</b><span>إجمالي الساعات</span></div>
+          </div>
+        </div>
+        <div style="margin-top:14px">
+          <div class="between small muted"><span>هدف النهاردة</span><span id="goalTxt">0 / 20 دقيقة</span></div>
+          <div class="pbar" style="height:6px;background:#243149;border-radius:4px;margin-top:6px;overflow:hidden">
+            <i id="goalBar" style="display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),#1a8f83)"></i>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="sec">اقتراح النهاردة</h2>
+      <div class="card" id="recoCard"></div>
+
+      <h2 class="sec">آخر ٧ أيام</h2>
+      <div class="card">
+        <div class="bars" id="weekBars"></div>
+        <div class="barslbl" id="weekLbl"></div>
+      </div>
+
+      <h2 class="sec">كمّل من حيث وقفت</h2>
+      <div id="resumeList"></div>
+    </section>
+
+    <!-- LIBRARY -->
+    <section class="tab" id="tab-library">
+      <div class="between" style="margin:4px 4px 10px">
+        <div class="small muted" id="libCount">0 تلاوة</div>
+        <div class="row" style="gap:6px">
+          <button class="btn sm ghost" id="btnPlayAll">▶ تشغيل الكل</button>
+          <button class="btn sm ghost" id="btnShuffle">🔀 عشوائي</button>
+        </div>
+      </div>
+      <div id="libList"></div>
+    </section>
+
+    <!-- SURAHS -->
+    <section class="tab" id="tab-surahs">
+      <div class="card" style="padding:12px 14px">
+        <div class="between small">
+          <span class="muted">السور المكتملة <b id="sDone" style="color:var(--ok)">0</b> من 114</span>
+          <span class="muted">آيات مستمعة: <b id="sAyah">0%</b></span>
+        </div>
+      </div>
+      <div class="grid" id="surahGrid"></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="tab" id="tab-stats">
+      <div class="card">
+        <div class="statgrid" style="grid-template-columns:1fr 1fr">
+          <div class="mini"><b id="stToday">0</b><span>النهاردة</span></div>
+          <div class="mini"><b id="stWeek">0</b><span>آخر ٧ أيام</span></div>
+          <div class="mini"><b id="stTotal">0</b><span>الإجمالي</span></div>
+          <div class="mini"><b id="stDays">0</b><span>أيام استماع</span></div>
+        </div>
+      </div>
+      <h2 class="sec">آخر ١٤ يوم</h2>
+      <div class="card">
+        <div class="bars" id="twoWeekBars" style="height:80px"></div>
+        <div class="barslbl" id="twoWeekLbl"></div>
+      </div>
+      <h2 class="sec">الإعدادات</h2>
+      <div class="card">
+        <div class="setrow"><span>هدف يومي (دقيقة)</span>
+          <div class="row" style="gap:8px"><button class="btn sm ghost" id="goalMinus">−</button><b id="goalVal">20</b><button class="btn sm ghost" id="goalPlus">+</button></div>
+        </div>
+        <div class="setrow"><span>نسبة إتمام السورة</span>
+          <div class="row" style="gap:8px"><button class="btn sm ghost" id="thMinus">−</button><b id="thVal">90%</b><button class="btn sm ghost" id="thPlus">+</button></div>
+        </div>
+        <div class="setrow"><span>تذكير بالسور اللي مسمعتهاش</span><div class="switch" id="swRemind"><i></i></div></div>
+        <div class="setrow"><span>حجم التخزين المستخدم</span><span class="muted small" id="storageTxt">—</span></div>
+        <div class="setrow"><span>تصدير التقدم</span><button class="btn sm ghost" id="btnExport">تصدير</button></div>
+        <div class="setrow"><span>استيراد تقدم محفوظ</span><button class="btn sm ghost" id="btnImport">استيراد</button></div>
+        <div class="setrow"><span class="muted">مسح كل البيانات</span><button class="btn sm ghost" id="btnWipe" style="color:var(--danger)">مسح</button></div>
+      </div>
+      <p class="tiny muted" style="text-align:center;padding:0 10px 20px;line-height:1.7">
+        كل حاجة محفوظة على تليفونك (IndexedDB) وبتشتغل من غير نت. خد نسخة احتياطية بالتصدير لو غيّرت الموبايل.
+      </p>
+    </section>
+  </main>
+
+  <div id="mini">
+    <div class="miniin" id="miniBox">
+      <div class="ic" style="width:34px;height:34px;border-radius:10px;background:#1b2740;display:flex;align-items:center;justify-content:center;color:var(--gold)">۞</div>
+      <div class="info"><div class="t1" id="miniTitle">—</div><div class="t2" id="miniSub">—</div></div>
+      <button id="miniPlay" style="width:38px;height:38px;border-radius:50%;background:var(--gold);color:#20180a;display:flex;align-items:center;justify-content:center">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+    </div>
+    <div id="minibar"><i></i></div>
+  </div>
+
+  <nav class="tabs">
+    <button class="on" data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>الرئيسية</button>
+    <button data-tab="library"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>المكتبة</button>
+    <button data-tab="surahs"><svg viewBox="0 0 24 24"><path d="M4 4h7v16H4zM13 4h7v16h-7z"/></svg>السور</button>
+    <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>الإحصائيات</button>
+  </nav>
+
+  <div id="sheet">
+    <div class="sh-head">
+      <button id="shClose" style="width:40px;height:40px;border-radius:50%;background:#162034;display:flex;align-items:center;justify-content:center">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="small muted">بيشتغل في الخلفية</div>
+      <button id="shQueue" style="width:40px;height:40px;border-radius:50%;background:#162034;display:flex;align-items:center;justify-content:center">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+    </div>
+    <div class="sh-art">
+      <div class="cover"><svg viewBox="0 0 24 24"><path d="M12 3c-2 2-5 2.5-7 2.5v7.2c0 4.2 3.2 6.8 7 8.3 3.8-1.5 7-4.1 7-8.3V5.5c-2 0-5-.5-7-2.5z"/><path d="M12 3v17.5"/></svg></div>
+      <h3 id="shTitle">اختر تلاوة</h3>
+      <p id="shSub">—</p>
+    </div>
+    <div class="seek">
+      <span class="tm" id="curTime">0:00</span>
+      <input type="range" id="seekBar" min="0" max="1000" value="0">
+      <span class="tm" id="durTime">0:00</span>
+    </div>
+    <div class="ctrls">
+      <button id="btnPrev" aria-label="السابق"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12l-9-6z"/></svg></button>
+      <button id="btnBack10" aria-label="ارجع ١٠ ثواني"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
+      <button class="play" id="btnPlay" aria-label="تشغيل"><svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+      <button id="btnFwd10" aria-label="قدم ١٠ ثواني"><svg viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a5 5 0 1 0 5 5h2a7 7 0 1 1-7-7z"/></svg></button>
+      <button id="btnNext" aria-label="التالي"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM4 6v12l9-6z"/></svg></button>
+    </div>
+    <div class="smallrow">
+      <button class="pill" id="btnSpeed">1×</button>
+      <button class="pill" id="btnRepeat">تكرار: لا</button>
+      <button class="pill" id="btnShuffle2">عشوائي</button>
+    </div>
+    <div class="sheetlist" id="queueList"></div>
+  </div>
+
+  <div id="modal"><div class="sheetbox" id="modalBox"></div></div>
+  <div id="toast"></div>
+</div>
+
+<input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.aac,.opus,.ogg,.wav,.flac" multiple>
+<input type="file" id="importInput" accept=".json,application/json">
+<script src="app.js"></script>
+</body>
+</html>
