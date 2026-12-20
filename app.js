@@ -142,11 +142,13 @@ function detectReciter(fname) {
     const idx = p.search(/سوره|سورة|surah/i);
     if (idx > 0) {
       const head = p.slice(0, idx).trim();
-      if (head && !isBanned(head)) kept.push(head);
+      const badHead = /(سهره|حلقه|برنامج|القران|اذاعه|راديو|مقتطف|كامله|جزء|تسجيل|نادر)/.test(normAr(head));
+      if (head && !isBanned(head) && !badHead) kept.push(head);
       continue;
     }
     if (idx === 0) continue;
     if (isBanned(p)) continue;
+    if (/(سهره|حلقه|برنامج|القران|اذاعه|راديو|مقتطف|كامله|جزء|تسجيل|نادر)/.test(normAr(p))) continue;
     kept.push(p);
   }
   let r = kept.join(' ').replace(/\s+/g, ' ').trim();
@@ -154,6 +156,14 @@ function detectReciter(fname) {
   r = r.replace(/\s+(mp3|m4a|wav|audio)$/i, '');
   return r.slice(0, 60).trim();
 }
+
+function detectKind(fname) {
+  const n = normAr(String(fname).replace(/\.[a-z0-9]+$/i, ''));
+  if (/(كامله|كامل|كملها|full|complete)/.test(n)) return 'full';
+  if (/(مقتطف|مقتطفه|جزء|من سوره|سهره|حلقه|clip|excerpt|part)/.test(n)) return 'clip';
+  return 'unknown';
+}
+const KIND_LABEL = { full: 'سورة كاملة', clip: 'مقتطف', unknown: 'مش متأكد' };
 
 const surahName = n => (SURAHS[n - 1] ? SURAHS[n - 1].name : 'سورة غير محددة');
 const surahAyah = n => (SURAHS[n - 1] ? SURAHS[n - 1].ayah : 0);
@@ -223,7 +233,8 @@ function saveTrack(t) {
   idbPut('tracks', {
     id: t.id, name: t.name, surah: t.surah, reciter: t.reciter, size: t.size,
     mime: t.mime, duration: t.duration, addedAt: t.addedAt, position: t.position || 0,
-    listened: t.listened || 0, completed: !!t.completed, plays: t.plays || 0
+    listened: t.listened || 0, heard: !!t.heard, completed: !!t.completed,
+    kind: t.kind || 'unknown', plays: t.plays || 0
   });
 }
 function saveDays() {
@@ -321,7 +332,7 @@ function renderHome() {
   $('#weekLbl').innerHTML = lbl.join('');
 
   // resume
-  const res = S.tracks.filter(t => t.position > 5 && !t.completed).sort((a, b) => (b.playedAt || b.addedAt) - (a.playedAt || a.addedAt)).slice(0, 3);
+  const res = S.tracks.filter(t => t.position > 5 && !t.heard).sort((a, b) => (b.playedAt || b.addedAt) - (a.playedAt || a.addedAt)).slice(0, 3);
   const box = $('#resumeList');
   if (!res.length) {
     box.innerHTML = S.tracks.length
@@ -336,13 +347,13 @@ function recommend() {
   const byS = {};
   S.tracks.forEach(t => { if (t.surah) (byS[t.surah] = byS[t.surah] || []).push(t); });
   // 1) completed surah but another reciter's copy not heard
-  const altKey = Object.keys(byS).find(n => isDone(+n) && byS[n].some(t => !t.completed));
+  const altKey = Object.keys(byS).find(n => isDone(+n) && byS[n].some(t => !t.heard));
   if (altKey) {
-    const t = byS[altKey].find(x => !x.completed);
+    const t = byS[altKey].find(x => !x.heard);
     return { type: 'track', track: t, title: 'جرّب «' + surahName(+altKey) + '» بصوت تاني', sub: (t.reciter || 'تلاوة') + ' — نفس السورة بقارئ مختلف' };
   }
   // 2) started but unfinished
-  const partial = S.tracks.filter(t => !t.completed && (t.listened || 0) > 30)
+  const partial = S.tracks.filter(t => !t.heard && (t.listened || 0) > 30)
     .sort((a, b) => (b.listened / (b.duration || 1)) - (a.listened / (a.duration || 1)))[0];
   if (partial) {
     const pct = Math.round((partial.listened / (partial.duration || 1)) * 100);
@@ -358,16 +369,24 @@ function recommend() {
 }
 
 function trackRow(t) {
-  const done = !!t.completed || isDone(t.surah);
+  const done = isDone(t.surah);
+  const heard = !!t.heard;
   const dur = t.duration ? fmtDur(t.duration) : '';
   const prog = t.duration ? clamp((t.position || 0) / t.duration, 0, 1) : 0;
   const playing = S.currentId === t.id;
+  const kind = t.kind || 'unknown';
+  const ic = done ? '✓' : (heard ? '🎧' : '۞');
+  const icCls = done ? ' done' : (heard ? ' heard' : '');
+  const tag = kind === 'full' ? '<span class="tag full">سورة كاملة</span>'
+    : kind === 'clip' ? '<span class="tag clip">مقتطف</span>'
+    : '<span class="tag">مش متأكد</span>';
   return '<div class="trk' + (playing ? ' playing' : '') + '" data-id="' + t.id + '">' +
-    '<div class="ic' + (done ? ' done' : '') + '">' + (done ? '✓' : '۞') + '</div>' +
+    '<div class="ic' + icCls + '">' + ic + '</div>' +
     '<div class="info">' +
       '<div class="t1">' + (t.surah ? 'سورة ' + esc(surahName(t.surah)) : esc(t.name)) + '</div>' +
       '<div class="t2">' + esc(t.reciter || 'قارئ') + (dur ? ' · ' + dur : '') + '</div>' +
-      (prog > 0.01 && !done ? '<div class="pbar"><i style="width:' + Math.round(prog * 100) + '%"></i></div>' : '') +
+      '<div class="t3">' + tag + (heard ? '<span class="tag heard">اتسمع</span>' : '') + '</div>' +
+      (prog > 0.01 && !heard ? '<div class="pbar"><i style="width:' + Math.round(prog * 100) + '%"></i></div>' : '') +
     '</div>' +
     '<button class="btn sm ghost" data-act="play" data-id="' + t.id + '" style="padding:8px 10px">' + (playing ? '❚❚' : '▶') + '</button>' +
     '<button data-act="edit" data-id="' + t.id + '" style="padding:6px 4px;color:var(--muted);font-size:18px">⋯</button>' +
@@ -389,7 +408,7 @@ function renderSurahs() {
   const byS = {};
   S.tracks.forEach(t => { if (t.surah) (byS[t.surah] = byS[t.surah] || []).push(t); });
   $('#sDone').textContent = doneCount();
-  $('#sAyah').textContent = Math.round(doneAyahs() / TOTAL_AYAH * 100) + '%';
+  $('#sAyah').textContent = '≈' + Math.round(doneAyahs() / TOTAL_AYAH * 100) + '%';
   $('#surahGrid').innerHTML = SURAHS.map(s => {
     const d = isDone(s.n), h = !!byS[s.n];
     return '<button class="sur' + (d ? ' done' : '') + (h ? ' has' : '') + '" data-surah="' + s.n + '">' +
@@ -558,15 +577,20 @@ function markSurahDone(n) {
   }
 }
 
-function checkComplete(t, pos) {
-  if (!t || !t.surah) return;
+function checkHeard(t, pos) {
+  if (!t) return;
   const dur = t.duration || (audio && audio.duration) || 0;
   if (!dur) return;
-  const heard = Math.max(t.listened || 0, pos || 0);
-  const th = S.settings.threshold || 0.9;
-  if (heard / dur >= th || (pos && pos >= dur - 10)) {
-    if (!t.completed) { t.completed = true; saveTrack(t); }
+  const nearEnd = dur > 30 && pos && pos >= dur - 5;
+  const heardEnough = Math.max(t.listened || 0, pos || 0) / dur >= (S.settings.threshold || 0.9) || nearEnd;
+  if (!heardEnough || t.heard) return;
+  t.heard = true;
+  saveTrack(t);
+  // السورة ما تتعلّمش مكتملة إلا لو الملف معروف إنه سورة كاملة، أو هو علّمها بنفسه
+  if (t.kind === 'full' && t.surah) {
     markSurahDone(t.surah);
+  } else if (t.surah) {
+    toast('خلصت الملف — «' + surahName(t.surah) + '» مااتعلمتش كاملة. لو ده الملف كامل علّمها من ⋯', 4200);
   }
 }
 
@@ -629,7 +653,8 @@ async function addFiles(files) {
       const t = {
         id: id, name: f.name, surah: surah, reciter: reciter, size: f.size,
         mime: f.type || 'audio/mpeg', duration: dur, addedAt: Date.now(),
-        position: 0, listened: 0, completed: false, plays: 0
+        position: 0, listened: 0, heard: false, completed: false, plays: 0,
+        kind: detectKind(f.name)
       };
       await idbPut('blobs', f, id);
       await idbPut('tracks', t);
@@ -645,21 +670,43 @@ async function addFiles(files) {
 function openEdit(id) {
   const t = trackById(id);
   if (!t) return;
+  const kind = t.kind || 'unknown';
+  const hints = {
+    full: 'لو ده الملف كامل: أول ما تسمعه لآخره السورة هتتعلم ✓ تلقائي.',
+    clip: 'مقتطف أو فيه أكتر من سورة: التشغيل هيتحسب «اتسمع» بس، والسورة مش هتتعلم ✓.',
+    unknown: 'مش متأكد: مفيش تعليم تلقائي. تقدر تعلم السورة بنفسك من الزرار تحت.'
+  };
   const opts = SURAHS.map(s => '<button data-pick="' + s.n + '" class="' + (t.surah === s.n ? 'on' : '') + '">' + s.n + ' — ' + s.name + '</button>').join('');
   openModal(
     '<h3>تعديل التلاوة</h3>' +
     '<div class="small muted" style="margin-bottom:10px;word-break:break-all">' + esc(t.name) + '</div>' +
+    '<div class="lbl">الملف ده إيه؟</div>' +
+    '<div class="seg" id="edKind">' +
+      '<button data-kind="full" class="' + (kind === 'full' ? 'on' : '') + '">سورة كاملة</button>' +
+      '<button data-kind="clip" class="' + (kind === 'clip' ? 'on' : '') + '">مقتطف / أكتر من سورة</button>' +
+      '<button data-kind="unknown" class="' + (kind === 'unknown' ? 'on' : '') + '">مش متأكد</button>' +
+    '</div>' +
+    '<div class="hint" id="edKindHint">' + hints[kind] + '</div>' +
+    '<div class="lbl">القارئ</div>' +
     '<input type="text" id="edReciter" placeholder="اسم القارئ" value="' + esc(t.reciter || '') + '">' +
-    '<div class="small muted" style="margin:2px 0 6px">السورة: <b id="edSurahName">' + (t.surah ? surahName(t.surah) : 'غير محددة') + '</b></div>' +
+    '<div class="lbl">السورة: <b id="edSurahName" style="color:var(--gold2)">' + (t.surah ? surahName(t.surah) : 'غير محددة') + '</b></div>' +
     '<input type="search" id="edSearch" placeholder="ابحث عن سورة…">' +
     '<div class="surlist" id="edList">' + opts + '</div>' +
     '<div class="row" style="gap:8px;margin-top:12px">' +
       '<button class="btn ghost" id="edDone" style="flex:1">تم</button>' +
-      '<button class="btn ghost" id="edDoneSurah" style="flex:1;color:var(--ok)">محسوبة كمسموعة</button>' +
+      '<button class="btn ghost" id="edDoneSurah" style="flex:1.3;color:var(--ok);font-size:12px">علّم السورة كمكتملة</button>' +
       '<button class="btn ghost" id="edDel" style="color:var(--danger)">حذف</button>' +
     '</div>'
   );
   let picked = t.surah;
+  let pickedKind = kind;
+  $('#edKind').addEventListener('click', e => {
+    const b = e.target.closest('[data-kind]');
+    if (!b) return;
+    pickedKind = b.dataset.kind;
+    $$('#edKind [data-kind]').forEach(x => x.classList.toggle('on', x.dataset.kind === pickedKind));
+    $('#edKindHint').textContent = hints[pickedKind];
+  });
   $('#edList').addEventListener('click', e => {
     const b = e.target.closest('[data-pick]');
     if (!b) return;
@@ -670,18 +717,22 @@ function openEdit(id) {
   $('#edSearch').addEventListener('input', e => {
     const q = normAr(e.target.value);
     $$('#edList [data-pick]').forEach(b => {
-      const s = SURAHS[+b.dataset.pick - 1];
-      b.style.display = (!q || normAr(s.name).indexOf(q) !== -1 || String(s.n) === e.target.value.trim()) ? '' : 'none';
+      const su = SURAHS[+b.dataset.pick - 1];
+      b.style.display = (!q || normAr(su.name).indexOf(q) !== -1 || String(su.n) === e.target.value.trim()) ? '' : 'none';
     });
   });
-  $('#edDone').onclick = async () => {
+  $('#edDone').onclick = () => {
     t.surah = picked;
+    t.kind = pickedKind;
     t.reciter = $('#edReciter').value.trim();
+    if (t.kind === 'full' && t.heard && t.surah) markSurahDone(t.surah);
     saveTrack(t); closeModal(); renderAll(); toast('اتعدلت');
   };
-  $('#edDoneSurah').onclick = async () => {
-    t.surah = picked; t.reciter = $('#edReciter').value.trim();
-    t.completed = true; saveTrack(t); markSurahDone(picked); closeModal(); renderAll();
+  $('#edDoneSurah').onclick = () => {
+    t.surah = picked;
+    t.kind = pickedKind;
+    t.reciter = $('#edReciter').value.trim();
+    saveTrack(t); markSurahDone(picked); closeModal(); renderAll();
   };
   $('#edDel').onclick = async () => {
     if (!confirm('تحذف التلاوة دي من المكتبة؟')) return;
@@ -760,7 +811,7 @@ function wire() {
       const k = dayKey();
       S.days[k] = (S.days[k] || 0) + d;
       scheduleSave();
-      checkComplete(t, cur);
+      checkHeard(t, cur);
       updateLiveStats(); renderMini();
     } else if (d >= 2.5) { t.position = cur; }
     updateTimeUI(t, cur);
@@ -769,7 +820,7 @@ function wire() {
   audio.addEventListener('pause', () => { setPlayIcon(false); saveNow(); renderMini(); });
   audio.addEventListener('ended', () => {
     const t = trackById(S.currentId);
-    if (t) { checkComplete(t, audio.duration || t.duration); t.position = 0; saveTrack(t); }
+    if (t) { t.heard = true; t.position = 0; saveTrack(t); if (t.kind === 'full' && t.surah) markSurahDone(t.surah); }
     nextTrack(true); saveNow();
   });
   audio.addEventListener('error', () => { toast('مش قادر يشغل الملف ده'); });
@@ -890,6 +941,15 @@ async function boot() {
   db = await openDB();
   const [tracks, surahs, days, settings] = await Promise.all([idbAll('tracks'), idbAll('surahs'), idbAll('days'), idbGet('settings', 'app')]);
   S.tracks = tracks.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+  S.tracks.forEach(t => {
+    if (!t.kind) t.kind = 'unknown';
+    if (t.completed && !t.heard) t.heard = true;
+    if (t.heard && t.kind === 'full' && t.surah && !S.surahs[t.surah]) {
+      // ملف اتأكد إنه سورة كاملة واتسمع قبل كده
+      S.surahs[t.surah] = { completedAt: Date.now() };
+      idbPut('surahs', { n: t.surah, completedAt: S.surahs[t.surah].completedAt });
+    }
+  });
   surahs.forEach(s => { S.surahs[s.n] = { completedAt: s.completedAt }; });
   days.forEach(d => { S.days[d.date] = d.sec; });
   if (settings) { delete settings.id; Object.assign(S.settings, settings); }

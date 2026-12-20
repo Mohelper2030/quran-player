@@ -140,6 +140,19 @@ nav.tabs svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1
 .switch.on i{right:21px}
 .setrow{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid #1b2436;font-size:13.5px}
 .setrow:last-child{border-bottom:0}
+
+.lbl{font-size:11.5px;color:var(--muted);margin:10px 2px 6px;font-weight:600}
+.hint{font-size:11px;color:#7d8ba1;line-height:1.65;margin:0 2px 6px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:9px 4px;border-radius:10px;background:#111a29;border:1px solid var(--line);font-size:11px;color:var(--muted);font-weight:600;line-height:1.35}
+.seg button.on{background:rgba(217,178,106,.15);border-color:rgba(217,178,106,.5);color:var(--gold2)}
+.trk .t3{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
+.tag{font-size:9.5px;padding:2px 8px;border-radius:20px;background:#1a2438;color:#8b98ad;border:1px solid #243149;font-weight:600}
+.tag.full{background:rgba(61,220,151,.12);color:#3ddc97;border-color:rgba(61,220,151,.3)}
+.tag.clip{background:rgba(217,178,106,.12);color:var(--gold);border-color:rgba(217,178,106,.3)}
+.tag.heard{background:rgba(45,212,191,.12);color:var(--teal);border-color:rgba(45,212,191,.3)}
+.trk .ic.heard{background:rgba(45,212,191,.14);color:var(--teal);font-size:14px}
+
 input[type=file]{display:none}
 </style>
 </head>
@@ -211,8 +224,9 @@ input[type=file]{display:none}
       <div class="card" style="padding:12px 14px">
         <div class="between small">
           <span class="muted">السور المكتملة <b id="sDone" style="color:var(--ok)">0</b> من 114</span>
-          <span class="muted">آيات مستمعة: <b id="sAyah">0%</b></span>
+          <span class="muted">الآيات (تقديري): <b id="sAyah">≈0%</b></span>
         </div>
+        <div class="tiny" style="color:#6b7789;margin-top:7px;line-height:1.6">التقدير محسوب من السور اللي اتأكد إنها كاملة بس — مش من كل حاجة اتسمعت.</div>
       </div>
       <div class="grid" id="surahGrid"></div>
     </section>
